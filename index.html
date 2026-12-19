@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoginDashbord</title>
+    <!-- ===== FIREBASE / FIRESTORE ===== -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyA2URPljnzn6nRZOz1aAcbbQp2vohBuED0",
+      authDomain: "examsystem-fb6c6.firebaseapp.com",
+      projectId: "examsystem-fb6c6",
+      storageBucket: "examsystem-fb6c6.firebasestorage.app",
+      messagingSenderId: "573152131480",
+      appId: "1:573152131480:web:cdf7e9351a16ffae5f53ed",
+      measurementId: "G-02X25ZTB0F"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    </script>
+</head>
+<style>
+body{font-family:Arial;padding:12px;max-width:500px;margin:auto;background:#f2f2f2;text-align:center;}
+input{padding:10px;margin:5px;width:90%;box-sizing:border-box;}
+button{padding:11px 12px;margin:5px;cursor:pointer;background:#2a5d8a;color:#fff;border:none;border-radius:5px;width:90%;font-weight:bold;}
+button.green{background:#27ae60;}
+button.orange{background:#e67e22;}
+.header{background:coral;color:#fff;padding:20px;border-radius:10px;text-align:center}
+.header h1{margin:5px 0}
+.header p{margin:5px 0}
+.card{background:#fff;padding:20px;border-radius:10px;margin-top:30px;}
+.tabs{display:flex;gap:5px;justify-content:center;}
+.tab{padding:10px 12px;background:#ddd;border-radius:8px;cursor:pointer;font-weight:bold;flex:1}
+.tab.active{background:#2a5d8a;color:#fff;}
+.tabContent{display:none;}
+.tabContent.active{display:block}
+#syncStatus, #datesBox { display:none !important; }
+</style>
+
+<body>
+  <div class="header">
+  <h1>📚 KONJRA EXAMS</h1>
+  <p>Choose who you are, then login</p>
+</div>
+  <div class="card">
+     <p id="schoolName" style="color:#2a5d8a;font-weight:bold"></p>
+     <div class="tabs">
+        <div class="tab active" onclick="showTab('admin',this)">👑 Admin</div>
+        <div class="tab" onclick="showTab('teacher',this)">👩‍🏫 Teacher</div>
+        <div class="tab" onclick="showTab('parent',this)">👨‍👩‍👧 Parent</div>
+     </div>
+     <br>
+   <!-- ADMIN - NOW WITH USERNAME + PASSWORD + EYE -->
+   <div id="tab-admin" class="tabContent active"><h3>🔐 ADMIN LOGIN</h3>
+  <input id="adminUser" placeholder="Admin Username e.g admin@konjraschool" onkeydown="if(event.key==='Enter')doAdmin()">
+  <div style="position:relative;width:90%;margin:auto">
+    <input id="adminPass" type="password" placeholder="Admin Password" style="width:100%;padding-right:40px" onkeydown="if(event.key==='Enter')doAdmin()">
+    <span onclick="togglePass('adminPass',this)" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:18px">👁️</span>
+  </div>
+  <button onclick="doAdmin()">LOGIN AS ADMIN</button><p id="adminMsg" style="color:red"></p>
+  <p style="font-size:12px">Username: <b>admin@konjraschool</b> | Password: <b>admin123</b><br>Forgot? type <b>reset123</b> in password</p></div>
+   <!-- TEACHER -->
+  <div id="tab-teacher" class="tabContent">
+  <h3>👩‍🏫 TEACHER LOGIN</h3>
+  <input id="teacherUser" placeholder="Phone Number@konjraschool e.g 0712345678@konjraschol">
+  <input id="teacherPass" type="password" placeholder="Teacher Password">
+  <button onclick="doTeacher()">LOGIN AS TEACHER</button>
+  <p id="teacherMsg" style="color:red"></p>
+</div>
+  <!-- PARENT -->
+  <div id="tab-parent" class="tabContent">
+    <h3>👨‍👩‍👧 PARENT LOGIN</h3>
+    <input id="parentAdm" placeholder="Learner Adm No e.g. 101" onkeydown="if(event.key==='Enter')doParent()">
+    <input id="parentPhone" placeholder="Parent Phone e.g. 0712345678@konjraschool" onkeydown="if(event.key==='Enter')doParent()">
+    <button class="green" onclick="doParent()">LOGIN AS PARENT / GUARDIAN</button>
+    <p id="parentMsg" style="color:red"></p>
+    <p style="font-size:12px">Use Adm No + Parent Phone in Admission System.</p>
+    </div>
+</div>
+<script>
+let learners=[],teachers=[],settings={},active={};
+function formatDateNice(d){if(!d)return "-";try{let dt=new Date(d+"T00:00:00");if(isNaN(dt))return d;return dt.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});}catch(e){return d;}}
+function setSync(t){ console.log(t); }
+function showTab(id,el){document.querySelectorAll('.tabContent').forEach(d=>d.classList.remove('active'));document.getElementById('tab-'+id).classList.add('active');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');}
+function togglePass(id, el){
+  let inp = document.getElementById(id);
+  if(inp.type === "password"){ inp.type = "text"; el.textContent = "🙈"; }
+  else { inp.type = "password"; el.textContent = "👁️"; }
+}
+async function loadSettings(){
+  try{
+    let snap = await db.collection("schoolData").doc("main").get();
+    if(snap.exists){
+      let d = snap.data();
+      learners = d.learners || [];
+      teachers = d.teachers || [];
+      settings = d.settings || {};
+      active = d.active || {};
+      if(settings.schoolName) document.getElementById("schoolName").textContent = settings.schoolName;
+      let datesEl = document.getElementById("datesBox");
+      if(datesEl){ datesEl.innerHTML = "<b>Closing Date: "+formatDateNice(settings.closingDate)+" &nbsp;|&nbsp; Next Term Opening Date: "+formatDateNice(settings.openingDate)+"</b>"; }
+    } else { console.log("No Term Dates set yet"); }
+  }catch(e){ console.log("Could not load dates (hidden from users):", e.message); }
+}
+function doAdmin(){
+  let u=document.getElementById("adminUser").value.trim();
+  let p=document.getElementById("adminPass").value;
+  let msg=document.getElementById("adminMsg");
+  // Default Admin Username - you can change it here
+  let savedUser = localStorage.getItem("adminUser") || "admin@konjraschool";
+  let savedPass = localStorage.getItem("adminPass") || "admin123";
+  if(p==="reset123"){ localStorage.setItem("adminPass","admin123"); localStorage.setItem("adminUser","admin@konjraschool"); msg.textContent="Reset to admin@konjraschool / admin123. Login now."; return; }
+  if(!u){ msg.textContent="Enter Username"; return; }
+  if(!p){ msg.textContent="Enter Password"; return; }
+  // Allow "admin" short name too
+  let okUser = (u.toLowerCase()===savedUser.toLowerCase() || u.toLowerCase()==="admin");
+  if(!okUser){ msg.textContent="Wrong Username"; return; }
+  if(p!==savedPass){ msg.textContent="Wrong password"; return; }
+  localStorage.setItem("loggedIn","admin");
+  localStorage.setItem("loggedInAdmin",u);
+  localStorage.setItem("loggedInAt",Date.now());
+  location.href="AdminDashboard.html";
+}
+async function doTeacher(){
+  await loadSettings();
+  let u=document.getElementById("teacherUser").value.trim();let p=document.getElementById("teacherPass").value;
+  if(!u){document.getElementById("teacherMsg").textContent="Enter Username";return;}
+  let t=teachers.find(x=>(x.username&&x.username.toLowerCase()===u.toLowerCase())||(x.name&&x.name.toLowerCase()===u.toLowerCase()));
+  if(!t){document.getElementById("teacherMsg").textContent="Teacher not found. Ask Admin to add teacher.";return;}
+  let tp=t.password||t.pass||"1234";if(p!==tp){document.getElementById("teacherMsg").textContent="Wrong password";return;}
+  localStorage.setItem("loggedIn","teacher");localStorage.setItem("loggedInTeacher",t.name||t.username);localStorage.setItem("loggedInTeacherUser",t.username||u);localStorage.setItem("loggedInAt",Date.now());location.href="TeacherDashboard.html";
+}
+function normPhone(p){if(!p) return "";let d=String(p).replace(/\D/g,"");if(d.length>9) d=d.slice(-9);return d;}
+async function doParent(){
+  await loadSettings();
+  let adm=document.getElementById("parentAdm").value.trim();
+  let ph=document.getElementById("parentPhone").value.trim();
+  let msg=document.getElementById("parentMsg");msg.textContent="";
+  if(!adm){msg.textContent="Enter Adm No, e.g. 101";return;}
+  let l=learners.find(x=>String(x.admNo).trim()===adm || String(x.admNo).trim().replace(/^0+/,"")===adm.replace(/^0+/,""));
+  if(!l){ msg.textContent="❌ No learner with Adm No "+adm+". Learners found: "+learners.length+". Open Admission and check Adm No."; return; }
+  let saved = l.parentPhone||l.phone||l.guardianPhone||l.parentContact||"";
+  if(saved && ph && normPhone(saved)!==normPhone(ph)){ msg.textContent="❌ Wrong Parent Phone for "+l.name+" ("+l.admNo+"). Saved ends with ***"+normPhone(saved).slice(-4)+" - You entered ***"+normPhone(ph).slice(-4); return; }
+  localStorage.setItem("loggedIn","parent");
+  localStorage.setItem("loggedInChild",String(l.admNo));
+  localStorage.setItem("parentPhone",ph);
+  localStorage.setItem("loggedInAt",Date.now());
+  location.href="ParentDashboard.html?adm="+encodeURIComponent(l.admNo);
+}
+loadSettings().catch(e => console.log(e));
+</script>
+</body>
+</html>

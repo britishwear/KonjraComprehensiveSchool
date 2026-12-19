@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Add Teacher</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyA2URPljnzn6nRZOz1aAcbbQp2vohBuED0",
+  authDomain: "examsystem-fb6c6.firebaseapp.com",
+  projectId: "examsystem-fb6c6",
+  storageBucket: "examsystem-fb6c6.firebasestorage.app",
+  messagingSenderId: "573152131480",
+  appId: "1:573152131480:web:cdf7e9351a16ffae5f53ed",
+  measurementId: "G-02X25ZTB0F"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+</script>
+</head>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial;padding:12px;max-width:1100px;margin:auto;background:#f2f2f2;}
+input,select{padding:10px;margin:0;width:100%;border:1px solid #ccc;border-radius:6px;font-size:14px}
+button{padding:10px 14px;margin:3px;cursor:pointer;background:#2a5d8a;color:#fff;border:none;border-radius:6px;font-size:14px}
+button.green{background:#27ae60}
+button.red{background:#c0392b}
+button.orange{background:#e67e22}
+button.small{padding:5px 9px;font-size:12px}
+button:disabled{opacity:.6;cursor:not-allowed}
+.card{background:#fff;padding:16px;border-radius:10px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.loginBox{max-width:400px;margin:60px auto;background:#fff;padding:25px;border-radius:10px;text-align:center;}
+.loginBox input{width:100%;margin:8px 0;}
+table{width:100%;border-collapse:collapse;background:#fff;margin-top:10px;font-size:13px;}
+td,th{border:1px solid #ddd;padding:7px;text-align:center}
+td.left{text-align:left}
+th{background:#2a5d8a;color:#fff}
+.allocRow{background:#eaf2f8;padding:9px 10px;margin:6px 0;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#saveMsg{font-weight:bold;margin-left:8px;min-height:18px;display:inline-block}
+label{font-size:13px;font-weight:bold;color:#333;display:block;margin-bottom:4px}
+.field{margin-bottom:12px}
+.formGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.formGrid .full{grid-column:1 / -1}
+.section{border:1px solid #e5e5e5;border-radius:8px;padding:12px;margin-top:12px}
+.section h4{margin:0 0 10px;color:#2a5d8a}
+.hint{font-size:12px;color:#666}
+.topBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.topBar h2{width:100%;margin:0 0 8px}
+input[readonly]{background:#eee;color:#333}
+@media(max-width:650px){ .formGrid{grid-template-columns:1fr} }
+</style>
+<body>
+
+<div id="loginPage"><div class="loginBox"><h2>🔐 ADMIN LOGIN</h2><input id="adminPass" type="password" placeholder="Admin Password" onkeydown="if(event.key==='Enter')doAdminLogin()"><button style="width:100%" onclick="doAdminLogin()">LOGIN</button><p id="loginMsg" style="color:red"></p><p style="font-size:12px">Default: <b>admin123</b></p><p style="font-size:12px"><a href="index.html">← Back to Main Login</a></p></div></div>
+
+<div id="app" style="display:none">
+<div class="card topBar">
+  <h2>👩‍🏫 Add / Edit Teacher</h2>
+  <button class="green" onclick="location.href='AdminDashboard.html'">👑 Admin</button>
+  <button class="green" onclick="location.href='Admission.html'">👨‍🎓 Admission</button>
+  <button class="green" onclick="location.href='TeacherDashboard.html'">📚 Teacher</button>
+  <button class="orange" onclick="manualSync()">🔄 Refresh</button>
+  <button class="red" onclick="doLogout()">Logout</button>
+</div>
+
+<div class="card">
+  <h3 id="formTitle" style="margin-top:0">➕ Add Teacher</h3>
+
+  <div class="section">
+    <h4>1. Teacher Details</h4>
+    <div class="formGrid">
+      <div class="field"><label>Full Name *</label><input id="tName" placeholder="e.g. Joel Onyao" autocomplete="off"></div>
+      <div class="field"><label>Phone Number *</label><input id="tPhone" placeholder="e.g. 0712345678" inputmode="numeric" oninput="onPhoneChange()"><div class="hint">Type phone first — username is made from it.</div></div>
+      <div class="field"><label>Username (Automatic)</label><input id="tUser" placeholder="0712345678@konjraschool" readonly><div class="hint">Auto: Phone + @konjraschool</div></div>
+      <div class="field"><label>Password *</label><input id="tPass" placeholder="e.g. joel123" autocomplete="new-password"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h4>2. Class Teacher (for Report Card)</h4>
+    <div class="formGrid">
+      <div class="field"><label>Main Class — Class Teacher Of *</label><select id="tMainClass" onchange="onMainClassChange()"><option>PP1</option><option>PP2</option><option>Grade 1</option><option>Grade 2</option><option>Grade 3</option><option>Grade 4</option><option>Grade 5</option><option>Grade 6</option><option>Grade 7</option><option>Grade 8</option><option>Grade 9</option></select></div>
+      <div class="field"><label>Main Stream — Single Stream School = GRADE</label><select id="tMainStream"></select><div class="hint">Class Teacher for this Class + Stream only. If your school is single-stream, this will auto-select GRADE.</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h4>3. Allocations (Subjects to Teach)</h4>
+    <div id="allocList"></div>
+    <div class="formGrid" style="margin-top:10px">
+      <div class="field"><label>Class</label><select id="aClass" onchange="onAllocClassChange()"><option>PP1</option><option>PP2</option><option>Grade 1</option><option>Grade 2</option><option>Grade 3</option><option>Grade 4</option><option>Grade 5</option><option>Grade 6</option><option>Grade 7</option><option>Grade 8</option><option>Grade 9</option></select></div>
+      <div class="field"><label>Stream</label><select id="aStream"></select></div>
+      <div class="field"><label>Subject</label><select id="aSubject"><option value="">-- Select Subject --</option></select></div>
+      <div class="field"><label>&nbsp;</label><button class="green" style="width:100%" onclick="addAllocation()">+ Add Allocation</button></div>
+    </div>
+  </div>
+
+  <div style="margin-top:14px">
+    <button class="green" id="saveBtn" onclick="saveTeacher()">💾 Save Teacher</button>
+    <button onclick="resetForm()">↺ Clear</button>
+    <span id="saveMsg"></span>
+  </div>
+  <input type="hidden" id="editUser" value="">
+</div>
+
+<div class="card"><h3>📋 All Teachers (<span id="tCount">0</span>)</h3><div id="teacherList"></div></div>
+</div>
+
+<script>
+let teachers=[],allocations=[],classConfig={},fullData={learners:[],allMarks:[],terms:[],exams:[],years:[],teachers:[],published:[],settings:{},active:{},classConfig:{},assignments:[],announcements:[],reportReleases:[]};
+function setSync(t){ console.log(t); }
+async function loadAll(){
+  try{
+    let snap=await db.collection("schoolData").doc("main").get();
+    if(snap.exists){
+      let d=snap.data();
+      fullData={learners:d.learners||[],allMarks:d.allMarks||[],terms:d.terms||[],exams:d.exams||[],years:d.years||[],teachers:d.teachers||[],published:d.published||[],settings:d.settings||{},active:d.active||{},classConfig:d.classConfig||{},assignments:d.assignments||[],announcements:d.announcements||[],reportReleases:d.reportReleases||[]};
+      teachers=fullData.teachers; classConfig=fullData.classConfig;
+    }
+  }catch(e){ console.log("Firestore Load Failed (hidden):", e.message); }
+}
+async function saveAll(){
+  try{
+    fullData.teachers=teachers; fullData.classConfig=classConfig;
+    await db.collection("schoolData").doc("main").set(fullData);
+  }catch(e){ console.log("Save Failed (hidden):", e.message); throw e; }
+}
+async function manualSync(){await loadAll();onMainClassChange();onAllocClassChange();renderTeachers();renderAllocations();}
+function doAdminLogin(){let p=document.getElementById("adminPass").value;let saved=localStorage.getItem("adminPass")||"admin123";if(p!==saved){document.getElementById("loginMsg").textContent="Wrong password";return;}localStorage.setItem("loggedIn","admin");localStorage.setItem("loggedInAt",Date.now());openApp();}
+async function openApp(){document.getElementById("loginPage").style.display="none";document.getElementById("app").style.display="block";await loadAll();onMainClassChange();onAllocClassChange();renderTeachers();renderAllocations();}
+function doLogout(){localStorage.removeItem("loggedIn");localStorage.removeItem("loggedInAt");location.href="index.html";}
+/* ===== FIXED: SINGLE-STREAM + CLASS TEACHER ===== */
+function getStreamsForClass(cls){
+  let c=classConfig[cls];
+  if(c&&c.streams&&c.streams.length) return c.streams;
+  if(c&&typeof c.streams==="string") return c.streams.split(",").map(s=>s.trim()).filter(Boolean);
+  // Single-stream school fallback: GRADE, not A,B
+  return ["GRADE"];
+}
+function fillStreamSelect(selectId, cls, prev){
+  let streams=getStreamsForClass(cls);
+  let s=document.getElementById(selectId);
+  s.innerHTML="";
+  streams.forEach(v=>{let o=document.createElement("option");o.value=v;o.textContent=v;s.appendChild(o);});
+  // If single stream, auto-select it. If prev exists and still valid, keep it.
+  if(prev && streams.includes(prev)) s.value=prev;
+  else s.value=streams[0]||"GRADE";
+}
+function onMainClassChange(){
+  let cls=document.getElementById("tMainClass").value;
+  let prev=document.getElementById("tMainStream").value;
+  fillStreamSelect("tMainStream", cls, prev);
+  // Keep allocation class in sync if user hasn't added allocations yet
+  if(!allocations.length){
+    document.getElementById("aClass").value=cls;
+    onAllocClassChange();
+  }
+}
+function getSubjectsForClass(cls){
+  let c=classConfig[cls];
+  if(c&&c.subjects&&c.subjects.length) return c.subjects;
+  if(c&&typeof c.subjects==="string"&&c.subjects.trim()) return c.subjects.split(",").map(s=>s.trim()).filter(Boolean);
+  if(cls==="PP1"||cls==="PP2") return ["Language Activities","Mathematics Activities","Environmental Activities","Creative Activities","Religious Activities","Movement & Creative Arts","Indigenous Language"];
+  if(cls==="Grade 1"||cls==="Grade 2"||cls==="Grade 3") return ["English","Kiswahili","Mathematics","Environmental Studies","Creative Arts","Religious Education","Indigenous Language","Physical Education"];
+  if(cls==="Grade 4"||cls==="Grade 5"||cls==="Grade 6") return ["English","Kiswahili","Mathematics","Science & Technology","Social Studies","Creative Arts","Religious Education","Agriculture","Physical Education & Health","Home Science"];
+  return ["English","Kiswahili","Mathematics","Integrated Science","Social Studies","Pre-Technical Studies","Creative Arts & Sports","Religious Education","Agriculture & Nutrition"];
+}
+function onAllocClassChange(){
+  let cls=document.getElementById("aClass").value;
+  let prevSt=document.getElementById("aStream").value;
+  // Default allocation stream to Main Stream (GRADE) if no prev
+  if(!prevSt) prevSt=document.getElementById("tMainStream").value||"GRADE";
+  fillStreamSelect("aStream", cls, prevSt);
+  let subs=getSubjectsForClass(cls);
+  let sb=document.getElementById("aSubject");
+  sb.innerHTML='<option value="">-- Select Subject --</option>';
+  subs.forEach(v=>{let o=document.createElement("option");o.value=v;o.textContent=v;sb.appendChild(o);});
+}
+function cleanPhone(p){
+  p=(p||"").replace(/[\s\-()]/g,"");
+  if(p.startsWith("+")) p=p.slice(1);
+  if(p.startsWith("254") && p.length===12) p="0"+p.slice(3);
+  return p;
+}
+function makeUsernameFromPhone(phone){
+  phone=cleanPhone(phone);
+  if(!phone) return "";
+  return phone+"@konjraschool";
+}
+function onPhoneChange(){
+  let phone=document.getElementById("tPhone").value;
+  let editUser=document.getElementById("editUser").value;
+  if(editUser) return;
+  document.getElementById("tUser").value=makeUsernameFromPhone(phone);
+}
+function addAllocation(){
+  let cls=document.getElementById("aClass").value;
+  let stream=document.getElementById("aStream").value||document.getElementById("tMainStream").value||"GRADE";
+  let sub=document.getElementById("aSubject").value;
+  if(!sub){document.getElementById("saveMsg").textContent="⚠️ Select Subject first";document.getElementById("saveMsg").style.color="orange";return;}
+  if(allocations.some(a=>a.className===cls&&a.stream===stream&&a.subject===sub)){document.getElementById("saveMsg").textContent="⚠️ Already added";document.getElementById("saveMsg").style.color="orange";return;}
+  allocations.push({className:cls,stream:stream,subject:sub});
+  renderAllocations();
+}
+function removeAllocation(i){allocations.splice(i,1);renderAllocations();}
+function renderAllocations(){let h="";allocations.forEach((a,i)=>{let st=a.stream?" "+a.stream:"";h+='<div class="allocRow"><span>'+a.className+st+' - '+a.subject+'</span><button class="red small" onclick="removeAllocation('+i+')">Remove</button></div>';});if(!allocations.length)h='<p style="font-size:12px;color:#666">No allocations yet.</p>';document.getElementById("allocList").innerHTML=h;}
+
+async function saveTeacher(){
+  let btn=document.getElementById("saveBtn");
+  let msg=document.getElementById("saveMsg");
+  btn.textContent="Saving..."; btn.disabled=true;
+  msg.textContent="Saving..."; msg.style.color="orange";
+  try{
+    let name=document.getElementById("tName").value.trim();
+    let phone=cleanPhone(document.getElementById("tPhone").value.trim());
+    let user=document.getElementById("tUser").value.trim() || makeUsernameFromPhone(phone);
+    let pass=document.getElementById("tPass").value.trim();
+    let mainClass=document.getElementById("tMainClass").value;
+    let mainStream=document.getElementById("tMainStream").value||"GRADE";
+    if(!name) throw new Error("Enter Full Name");
+    if(!phone) throw new Error("Enter Phone Number - Username is made from Phone");
+    if(!user) throw new Error("Username could not be made - check Phone");
+    if(!pass) throw new Error("Enter Password");
+    let editUser=document.getElementById("editUser").value;
+    if(!editUser) user=makeUsernameFromPhone(phone);
+    let delay=new Promise(r=>setTimeout(r,1200));
+    // FIX: Save Class Teacher in EVERY format Teacher + Admin read
+    let subjects=[...new Set(allocations.map(a=>a.subject))];
+    let teacherObj={
+      name:name, username:user, password:pass, phone:phone,
+      mainClass:mainClass, mainStream:mainStream,
+      // Teacher Dashboard reads these:
+      className:mainClass,
+      stream:mainStream,
+      classTeacherOf:mainClass,
+      classTeacherClass:mainClass,
+      homeroom:mainClass+" "+mainStream,
+      isClassTeacher:true,
+      classTeacher:true,
+      subjects:subjects,
+      allocatedSubjects:subjects,
+      allocations:allocations
+    };
+    if(editUser){
+      let idx=teachers.findIndex(t=>t.username===editUser);
+      if(idx>=0){ teachers[idx]={...teachers[idx],...teacherObj}; }
+      msg.textContent=" ✅ Updated "+name+" — Class Teacher Of: "+mainClass+" "+mainStream;
+    }else{
+      if(teachers.find(t=>t.username===user)){ throw new Error("Username "+user+" already exists! Change phone."); }
+      teachers.push(teacherObj);
+      msg.textContent=" ✅ Saved "+name+" — Class Teacher Of: "+mainClass+" "+mainStream+" — Username: "+user;
+    }
+    await Promise.all([saveAll(), delay]);
+    msg.style.color="green";
+    btn.textContent="Saved ✅";
+    resetForm(); renderTeachers();
+    setTimeout(()=>{ msg.textContent=""; },4000);
+  }catch(e){
+    console.log(e);
+    msg.textContent="❌ "+e.message; msg.style.color="red";
+  }finally{
+    btn.disabled=false; btn.textContent="💾 Save Teacher";
+  }
+}
+function resetForm(){document.getElementById("tName").value="";document.getElementById("tUser").value="";document.getElementById("tPass").value="";document.getElementById("tPhone").value="";allocations=[];renderAllocations();document.getElementById("editUser").value="";document.getElementById("formTitle").textContent="➕ Add Teacher";document.getElementById("saveBtn").textContent="💾 Save Teacher";onMainClassChange();onAllocClassChange();}
+function editTeacher(user){
+  let t=teachers.find(x=>x.username===user); if(!t) return;
+  document.getElementById("tName").value=t.name||"";
+  document.getElementById("tUser").value=t.username||"";
+  document.getElementById("tPass").value=t.password||"";
+  document.getElementById("tPhone").value=t.phone||"";
+  // Load Class Teacher from ANY saved format (old teachers saved only mainClass)
+  let mc=t.mainClass||t.className||t.classTeacherOf||t.classTeacherClass||"Grade 1";
+  let ms=t.mainStream||t.stream||"GRADE";
+  document.getElementById("tMainClass").value=mc;
+  onMainClassChange();
+  document.getElementById("tMainStream").value=ms;
+  allocations=(t.allocations||[]).map(a=>({className:a.className||a.class||mc, stream:a.stream||ms, subject:a.subject||a.subjectName||""})).filter(a=>a.subject);
+  renderAllocations();
+  document.getElementById("editUser").value=t.username;
+  document.getElementById("formTitle").textContent="✏️ Edit Teacher - "+t.name;
+  document.getElementById("saveBtn").textContent="✅ Update Teacher";
+  window.scrollTo(0,0);
+}
+async function deleteTeacher(user){if(!confirm("Delete teacher "+user+"?"))return;teachers=teachers.filter(t=>t.username!==user);await saveAll();renderTeachers();}
+function renderTeachers(){document.getElementById("tCount").textContent=teachers.length;let h='<table><thead><tr><th>Name</th><th>Phone</th><th>Username</th><th>Password</th><th>Main Class</th><th>Main Stream</th><th>Allocations</th><th>Action</th></tr></thead><tbody>';teachers.forEach(t=>{let alloc=(t.allocations||[]).map(a=>a.className+(a.stream?" "+a.stream:"")+" - "+a.subject).join("<br>")||"-";h+='<tr><td class="left"><b>'+t.name+'</b></td><td>'+(t.phone||"-")+'</td><td>'+t.username+'</td><td>'+t.password+'</td><td>'+(t.mainClass||t.className||"-")+'</td><td>'+(t.mainStream||t.stream||"GRADE")+'</td><td class="left">'+alloc+'</td><td><button class="orange small" onclick="editTeacher(\''+t.username+'\')">Edit</button><button class="red small" onclick="deleteTeacher(\''+t.username+'\')">Delete</button></td></tr>';});h+='</tbody></table>';if(!teachers.length)h='<p>No teachers yet.</p>';document.getElementById("teacherList").innerHTML=h;}
+window.onload=async function(){await loadAll();if(localStorage.getItem("loggedIn")==="admin"){openApp();}};
+</script></body></html>
